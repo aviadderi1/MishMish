@@ -55,3 +55,8 @@ dependencies {
   implementation platform('com.google.firebase:firebase-bom:33.5.1')
   implementation 'com.google.firebase:firebase-messaging'
 }
+
+// לאפליקציה האישית אין התראות פוש, ולכן היא לא צריכה רישום משלה ב-google-services.json
+tasks.configureEach { t ->
+  if (t.name.contains('Mishmish') && t.name.contains('GoogleServices')) t.enabled = false
+}
