@@ -44,7 +44,7 @@
     await fonts();
     const paid = orders.filter((o) => o.status === 'paid');
     const pages = chunk(orders, 24);
-    if (pages[pages.length - 1].length > 11) pages.push([]);
+    if (pages[pages.length - 1].length > 10) pages.push([]);
     const jpegs = [];
     for (let i = 0; i < pages.length; i++) {
       const p = page();
@@ -69,7 +69,7 @@
       if (i === pages.length - 1) {
         y += 50;
         const open = orders.filter((o) => o.status !== 'paid');
-        const lines = [['משלוחים שנמסרו', `${paid.length} מתוך ${orders.length}`], ['נגבה במזומן', money(paid.reduce((s, o) => s + Number(o.amount || 0), 0))], ['לא נגבה', money(open.reduce((s, o) => s + Number(o.amount || 0), 0))]];
+        const lines = [['משלוחים שנמסרו', `${paid.length} מתוך ${orders.length}`], ['נגבה במזומן', money(paid.reduce((s, o) => s + Number(o.amount || 0), 0))], ['לא נגבה', money(open.reduce((s, o) => s + Number(o.amount || 0), 0))], [`מחירי משלוח לנהג (${paid.length})`, money(paid.reduce((s, o) => s + Number(o.fee || 0), 0))]];
         const boxW = 640;
         lines.forEach(([a, b], k) => {
           if (k === 1) { p.x.fillStyle = '#DDF0E8'; p.x.fillRect(M, y, boxW, 72); }

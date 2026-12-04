@@ -194,7 +194,7 @@
             ${field('qty', 'כמות', 'qty', 'inputmode="numeric" autocomplete="off"')}
           </div>
           ${p && wantQty > stockLeft ? `<div class="warnline">במלאי יש רק ${stockLeft} יחידות</div>` : ''}
-          ${field('amount', 'סכום לגבייה במזומן (₪)', 'amount', 'inputmode="decimal" autocomplete="off"')}
+          <div class="two">${field('amount', 'סכום לגבייה (₪)', 'amount', 'inputmode="decimal" autocomplete="off"')}${field('fee', 'מחיר משלוח לנהג (₪)', 'fee', 'inputmode="decimal" autocomplete="off"')}</div>
           ${st.formErr ? `<div class="err" role="alert">${esc(st.formErr)}</div>` : ''}
           <button type="button" class="btn" data-a="saveOrder" ${st.busy ? 'disabled' : ''}>${editing ? 'שמירת שינויים' : 'שמירת הזמנה'}</button>
           ${editing ? '<button type="button" class="btn ghost" style="color:#A33E0B;border-color:#A33E0B" data-a="deleteOrder">מחיקת ההזמנה</button>' : ''}
@@ -245,6 +245,9 @@
         ${nav()}`;
     }
 
+    // סכום מחירי המשלוח לנהג: רק משלוחים שנמסרו ושולמו
+    const feesOf = (day) => { const paid = dayOrders(day).filter((o) => o.status === 'paid'); return { n: paid.length, sum: paid.reduce((s, o) => s + num(o.fee), 0) }; };
+    const feeLine = (day) => { const f = feesOf(day); return `<div class="row" style="font-size:15px;padding:6px 10px;border-radius:8px;background:#E1ECF7;color:#173F70"><span>מחירי משלוח לנהג (${f.n} משלוחים)</span><b>${money(f.sum)}</b></div>`; };
     function cashCard(day, expected) {
       ensureCash(day);
       const c = st.cash[day];
@@ -253,6 +256,7 @@
       return `<section class="card pad" style="border:2px solid #123C2F">
           <div class="row"><h2 style="font-size:17px">ספירת קופה</h2>${when ? `<span class="mut" style="font-size:13px">נספר ב-${esc(when)}</span>` : ''}</div>
           <div class="row"><span>נגבה לפי ההזמנות</span><b>${money(expected)}</b></div>
+          ${feeLine(day)}
           ${c ? `<div class="row"><span>נספר בקופה</span><b>${money(counted)}</b></div>
             <div class="row" style="padding:8px 10px;border-radius:8px;font-weight:700;background:${d === 0 ? '#DDF0E8' : '#F9E7D8'};color:${d === 0 ? '#0B5443' : '#6F2D08'}"><span>${d === 0 ? 'מתאים בדיוק' : d < 0 ? 'חסר' : 'עודף'}</span><span>${money(Math.abs(d))}</span></div>` : '<div class="mut">עוד לא ספרת את הקופה של היום הזה</div>'}
           <button type="button" class="btn" data-a="cashOpen">${c ? 'ספירה מחדש' : 'ספירת קופה'}</button>
@@ -274,6 +278,7 @@
         </main>
         <div class="footer">
           <div class="row" style="font-size:15px"><span>נגבה לפי ההזמנות</span><b>${money(expected)}</b></div>
+          ${feeLine(day)}
           <div class="row" style="align-items:baseline"><span style="font-size:16px">נספר</span><span id="cashTotal" style="font-size:32px;font-weight:700;color:#123C2F">${money(total)}</span></div>
           <div id="cashDiff" class="row" style="padding:8px 10px;border-radius:8px;font-weight:700;background:${d === 0 ? '#DDF0E8' : '#F9E7D8'};color:${d === 0 ? '#0B5443' : '#6F2D08'}"><span>${d === 0 ? 'מתאים בדיוק' : d < 0 ? 'חסר' : 'עודף'}</span><span>${money(Math.abs(d))}</span></div>
           <button type="button" class="btn" style="min-height:56px;font-size:18px;font-weight:700" data-a="cashSave" ${st.busy ? 'disabled' : ''}>שמירת הספירה</button>
@@ -364,7 +369,7 @@
     }
 
     /* ---------- פעולות ---------- */
-    const blankForm = () => ({ customer: '', phone: '', city: '', address: '', productId: '', product: '', qty: '1', amount: '' });
+    const blankForm = () => ({ customer: '', phone: '', city: '', address: '', productId: '', product: '', qty: '1', amount: '', fee: '' });
     async function compress(file) {
       const url = URL.createObjectURL(file);
       try {
@@ -405,7 +410,7 @@
       newOrder() { st.form = blankForm(); st.formErr = ''; st.view = 'form'; draw(); setTimeout(() => { const el = root.querySelector('#cust'); if (el) el.focus(); }, 50); },
       edit(v) {
         const o = findOrder(v || st.deliverId); if (!o) return;
-        st.form = { id: o.id, customer: o.customer || '', phone: o.phone || '', city: o.city || '', address: o.address || '', productId: o.productId || '', product: o.product || '', qty: o.qty == null ? '' : String(o.qty), amount: o.amount == null ? '' : String(o.amount), origProductId: o.productId, origQty: o.qty, fromDeliver: !v };
+        st.form = { id: o.id, customer: o.customer || '', phone: o.phone || '', city: o.city || '', address: o.address || '', productId: o.productId || '', product: o.product || '', qty: o.qty == null ? '' : String(o.qty), amount: o.amount == null ? '' : String(o.amount), fee: o.fee == null ? '' : String(o.fee), origProductId: o.productId, origQty: o.qty, fromDeliver: !v };
         if (!st.form.productId && o.product) { const p = st.products.find((x) => x.name === o.product); if (p) st.form.productId = p.id; }
         st.formErr = ''; st.view = 'form'; draw();
       },
@@ -414,7 +419,7 @@
         const p = st.products.find((x) => x.id === f.productId);
         if (!f.customer.trim()) { st.formErr = 'חסר שם לקוח'; return draw(); }
         if (st.products.length && !f.productId) { st.formErr = 'בחר מוצר מהמלאי'; return draw(); }
-        const o = { customer: f.customer.trim(), phone: f.phone.trim(), city: f.city.trim(), address: f.address.trim(), productId: f.productId || null, product: p ? p.name : (f.product || ''), qty: num(f.qty) || 1, amount: num(f.amount) };
+        const o = { customer: f.customer.trim(), phone: f.phone.trim(), city: f.city.trim(), address: f.address.trim(), productId: f.productId || null, product: p ? p.name : (f.product || ''), qty: num(f.qty) || 1, amount: num(f.amount), fee: num(f.fee) };
         if (f.id) o.id = f.id;
         st.busy = true; draw();
         try {
