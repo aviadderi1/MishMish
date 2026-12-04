@@ -9,8 +9,8 @@ android {
     minSdk 24
     targetSdk 34
     versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-    // האפליקציה האישית החדשה: המספר המוצג מתחיל מ-1.0.0 (בנייה 29 היא הראשונה שלה)
-    versionName "1.0.${Math.max(0, ((System.getenv('GITHUB_RUN_NUMBER') ?: '29') as int) - 29)}"
+    // האפליקציה האישית החדשה: המספר המוצג מתחיל מ-1.0.0 (בנייה 32 היא הראשונה של המספור הנוכחי)
+    versionName "1.0.${Math.max(0, ((System.getenv('GITHUB_RUN_NUMBER') ?: '32') as int) - 32)}"
     buildConfigField 'int', 'NATIVE_VERSION', file('../native-version.txt').text.trim()
   }
   buildFeatures { buildConfig true }

@@ -6,6 +6,7 @@
     search: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>',
     cal: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>',
     phone: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"></path></svg>',
+    gear: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>',
     plus: '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>',
     camera: '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#56635C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"></rect><circle cx="12" cy="13" r="3.5"></circle><path d="M8 6l1.5-2h5L16 6"></path></svg>'
   };
@@ -135,7 +136,7 @@
             <span class="grow"><span class="oname">${esc(o.customer)}</span><span class="oline">${esc([o.address, o.city].filter(Boolean).join(', '))}</span><span class="oline">${esc(prodLabel(o))} · <b style="color:#15231D">${money(o.amount)}</b>${!isToday || o.day === t ? '' : ` · <span style="color:#A33E0B">מ-${esc(new Date(o.day + 'T12:00').toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }))}</span>`}</span></span>
           </button>${callLink(o)}</div>`).join('');
       const doneRow = (o) => `<button type="button" class="drow" data-a="doneOrder" data-v="${esc(o.id)}"><span class="grow"><span style="display:block;font-size:15px;font-weight:500">${esc(o.customer)}</span><span class="mut" style="font-size:13px">${esc([o.city, prodLabel(o)].filter(Boolean).join(' · '))}${o.failReason ? ' · ' + esc(o.failReason) : ''}</span></span><span style="text-align:left"><b>${money(o.amount)}</b><span style="display:block;font-size:13px;color:${o.status === 'paid' ? '#0B5443' : '#A33E0B'}">${STATUS[o.status]}</span></span></button>`;
-      return `<header class="hdr"><div class="top"><h1>הזמנות</h1><button type="button" class="ibtn" data-a="search" aria-label="חיפוש הזמנות">${ICON.search}</button></div>
+      return `<header class="hdr"><div class="top"><h1>הזמנות</h1><div style="display:flex;gap:8px"><button type="button" class="ibtn" data-a="search" aria-label="חיפוש הזמנות">${ICON.search}</button><button type="button" class="ibtn" data-a="settings" aria-label="הגדרות">${ICON.gear}</button></div></div>
           <div class="sub">${isToday ? 'היום' : 'ביום הזה'}: ${paid.length} מתוך ${totalN} נמסרו · ${money(sum(paid))} מתוך ${money(sum(open) + sum(done))}</div></header>
         ${banner()}
         <main class="main">
@@ -433,6 +434,36 @@
           g.UI.toast(root, 'ההזמנה נמחקה', '');
         });
       },
+      settings() {
+        let ver = '';
+        try { ver = g.AndroidApp && g.AndroidApp.appVersion ? g.AndroidApp.appVersion() : ''; } catch (e) { ver = ''; }
+        g.UI.sheet(root, `<h2>הגדרות</h2><div class="mut">MishMish${ver ? ' · גרסה ' + esc(ver) : ''}</div>
+          <div style="border:1px solid #E7B9A3;background:#FBF1EC;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+            <b style="font-size:16px;color:#6F2D08">איפוס נתונים</b>
+            <span style="font-size:14px;color:#6F2D08">מוחק את כל ההזמנות, המלאי וספירות הקופה. אי אפשר לשחזר.</span>
+            <button type="button" class="btn" style="background:#A33E0B;min-height:52px" data-s="reset">איפוס נתונים</button></div>
+          <button type="button" class="btn ghost" data-s="close">סגירה</button>`, (a) => { if (a === 'reset') actions.resetAsk(); });
+      },
+      async resetAsk() {
+        let n = null;
+        try { n = await db.counts(); } catch (e) { g.UI.toast(root, 'אין חיבור לשרת', 'צריך אינטרנט כדי לאפס'); return; }
+        g.UI.sheet(root, `<div style="width:52px;height:52px;border-radius:50%;background:#F9E0D6;color:#A33E0B;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700" aria-hidden="true">!</div>
+          <h2 style="color:#7A2B07">למחוק את כל הנתונים?</h2>
+          <div style="font-size:15px;line-height:1.5">יימחקו לצמיתות: <b>${n.orders} הזמנות</b>, <b>${n.products} מוצרים במלאי</b> וכל ספירות הקופה והדוחות. אי אפשר לבטל את הפעולה.</div>
+          <div class="field"><label for="resetConfirm">כדי לאשר, כתוב: מחק</label><input id="resetConfirm" autocomplete="off" style="border:2px solid #A33E0B"></div>
+          <button type="button" class="btn" id="resetGo" style="background:#A33E0B;min-height:54px;font-weight:700" data-s="go" disabled>מחיקה סופית של כל הנתונים</button>
+          <button type="button" class="btn ghost" data-s="close">ביטול</button>`, async (a, value) => {
+          if (a !== 'go' || String(value || '').trim() !== 'מחק') return;
+          g.UI.toast(root, 'מוחק את כל הנתונים…', '');
+          try {
+            await db.resetAll();
+            try { Object.keys(localStorage).filter((k) => k.startsWith('mishmish-solo-route-')).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* אין */ }
+            st.cash = {}; st.view = null; st.tab = 'orders'; st.day = today(); st.sumDay = today(); draw();
+            g.UI.toast(root, 'כל הנתונים נמחקו', 'האפליקציה ריקה ומוכנה להתחלה חדשה');
+          } catch (e) { console.error(e); g.UI.toast(root, 'המחיקה לא הושלמה', 'בדוק אינטרנט ונסה שוב'); }
+        });
+        setTimeout(() => { const el = root.querySelector('#resetConfirm'); if (el) el.focus(); }, 50);
+      },
       orderMenu(v) {
         const o = findOrder(v); if (!o || !db.isOpen(o)) return;
         g.UI.sheet(root, `<h2>${esc(o.customer)}</h2><div class="mut">${esc([[o.address, o.city].filter(Boolean).join(', '), prodLabel(o), money(o.amount)].filter(Boolean).join(' · '))}</div>
@@ -575,6 +606,7 @@
       if (f) { e.preventDefault(); f(b.dataset.v, { target: b }); }
     });
     root.addEventListener('input', (e) => {
+      if (e.target.id === 'resetConfirm') { const go = root.querySelector('#resetGo'); if (go) go.disabled = e.target.value.trim() !== 'מחק'; return; }
       const k = e.target.dataset && e.target.dataset.f;
       if (!k) return;
       const [obj, key] = k.includes('.') ? k.split('.') : ['form', k];

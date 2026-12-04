@@ -69,7 +69,9 @@
       async deleteProduct(pid) { s.products = s.products.filter((p) => p.id !== pid); commit(); },
       async addQty(pid, delta) { prod(pid).qty += delta; commit(); },
       watchCash: (day, cb) => watch(() => s.cash[day] || null, cb),
-      async saveCash(day, c) { s.cash[day] = { ...c, day, countedAt: Date.now() }; commit(); }
+      async saveCash(day, c) { s.cash[day] = { ...c, day, countedAt: Date.now() }; commit(); },
+      async counts() { return { orders: s.orders.length, products: s.products.length }; },
+      async resetAll() { s = { products: [], orders: [], cash: {}, seq: s.seq }; commit(); }
     };
   }
 
@@ -134,7 +136,22 @@
       addQty: (id, delta) => quick(col('products').doc(id).update({ qty: inc(delta) })),
       // ספירת הקופה נשמרת באוסף reports, שההרשאות כבר מאפשרות
       watchCash: (day, cb) => col('reports').doc('cash_' + day).onSnapshot((d) => cb(d.exists ? { ...d.data(), countedAt: ms(d.data().countedAt) } : null), (e) => console.error(e)),
-      saveCash: (day, c) => quick(col('reports').doc('cash_' + day).set({ ...c, day, kind: 'cash', countedAt: now() }))
+      saveCash: (day, c) => quick(col('reports').doc('cash_' + day).set({ ...c, day, kind: 'cash', countedAt: now() })),
+      async counts() {
+        const [o, p] = await Promise.all([col('orders').get({ source: 'server' }), col('products').get({ source: 'server' })]);
+        return { orders: o.size, products: p.size };
+      },
+      // איפוס: מוחק את כל המסמכים בכל האוספים של האפליקציה
+      async resetAll() {
+        for (const name of ['orders', 'products', 'reports', 'areas', 'drivers', 'tokens']) {
+          const snap = await col(name).get({ source: 'server' });
+          for (let i = 0; i < snap.docs.length; i += 400) {
+            const b = fs.batch();
+            snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
+            await b.commit();
+          }
+        }
+      }
     };
   }
 

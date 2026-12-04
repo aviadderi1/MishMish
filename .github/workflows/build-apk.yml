@@ -29,5 +29,5 @@ jobs:
       - name: Publish release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          SHOWN="1.0.$(( ${{ github.run_number }} - 29 ))"
+          SHOWN="1.0.$(( ${{ github.run_number }} - 32 ))"
           gh release create "build-${{ github.run_number }}" out/mishmish.apk out/web.zip out/web-version.txt out/native-version.txt --title "MishMish $SHOWN" --notes "האפליקציה האישית" --latest

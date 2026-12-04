@@ -195,6 +195,8 @@ public class MainActivity extends Activity {
   private class Bridge {
     @JavascriptInterface public boolean nativeUpdateAvailable() { return nativeUpdate; }
 
+    @JavascriptInterface public String appVersion() { return BuildConfig.VERSION_NAME; }
+
     @JavascriptInterface public void installUpdate() { runOnUiThread(MainActivity.this::installApk); }
 
     @JavascriptInterface public String pushState() {
