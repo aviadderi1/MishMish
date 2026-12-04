@@ -9,8 +9,8 @@ android {
     minSdk 24
     targetSdk 34
     versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-    // המספר הפנימי ממשיך לעלות כדי שאפשר יהיה להתקין מעל גרסה קיימת. המספר המוצג מתחיל מ-1.0.0
-    versionName "1.0.${((System.getenv('GITHUB_RUN_NUMBER') ?: '24') as int) - 24}"
+    // האפליקציה האישית החדשה: המספר המוצג מתחיל מ-1.0.0 (בנייה 27 היא הראשונה שלה)
+    versionName "1.0.${Math.max(0, ((System.getenv('GITHUB_RUN_NUMBER') ?: '27') as int) - 27)}"
     buildConfigField 'int', 'NATIVE_VERSION', file('../native-version.txt').text.trim()
   }
   buildFeatures { buildConfig true }
@@ -23,6 +23,13 @@ android {
   }
   flavorDimensions = ['role']
   productFlavors {
+    mishmish {
+      dimension 'role'
+      applicationId 'com.aviad.mishmish'
+      resValue 'string', 'app_name', 'MishMish'
+      buildConfigField 'String', 'START_PATH', '"app/index.html"'
+      buildConfigField 'String', 'BAR_COLOR', '"#123C2F"'
+    }
     manager {
       dimension 'role'
       applicationId 'com.aviad.mishloach.manager'

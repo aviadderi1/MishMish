@@ -1,12 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // חשבון אחד לכל העסק: מי שיודע את סיסמת העסק נכנס איתו. חשבונות אחרים נחסמים.
-    function business() { return request.auth != null && request.auth.token.email == 'business@mishmish.app'; }
-    match /areas/{id} { allow read, write: if business(); }
-    match /drivers/{id} { allow read, write: if business(); }
-    match /orders/{id} { allow read, write: if business(); }
-    match /reports/{id} { allow read, write: if business(); }
-    match /tokens/{id} { allow read, write: if business(); }
+    // האפליקציה האישית נכנסת לבד עם החשבון app@mishmish.app (בלי סיסמה למשתמש). חשבונות אחרים נחסמים.
+    function me() { return request.auth != null && request.auth.token.email in ['app@mishmish.app', 'business@mishmish.app']; }
+    match /orders/{id} { allow read, write: if me(); }
+    match /products/{id} { allow read, write: if me(); }
+    match /reports/{id} { allow read, write: if me(); }
+    match /areas/{id} { allow read, write: if me(); }
+    match /drivers/{id} { allow read, write: if me(); }
+    match /tokens/{id} { allow read, write: if me(); }
   }
 }

@@ -9,7 +9,10 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -26,10 +29,14 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
   private static final String HOST = "appassets.androidplatform.net";
-  private static final int REQ_NOTIFY = 1, REQ_CALL = 2;
+  private static final int REQ_NOTIFY = 1, REQ_CALL = 2, REQ_LOCATION = 3, REQ_FILE = 4;
   private WebView web;
   private String pendingCall;
   private volatile boolean nativeUpdate;
+  private ValueCallback<Uri[]> fileCallback;
+  private Uri cameraUri;
+  private String geoOrigin;
+  private GeolocationPermissions.Callback geoCallback;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override protected void onCreate(Bundle state) {
@@ -45,6 +52,7 @@ public class MainActivity extends Activity {
     s.setDatabaseEnabled(true);
     s.setSupportMultipleWindows(false);
     s.setTextZoom(100);
+    s.setGeolocationEnabled(true);
     final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
         .setDomain(HOST).addPathHandler("/assets/", Updater.handler(this)).build();
     web.addJavascriptInterface(new Bridge(), "AndroidApp");
@@ -57,6 +65,39 @@ public class MainActivity extends Activity {
         if (HOST.equals(u.getHost())) return false;
         if ("tel".equals(u.getScheme())) { call(u.getSchemeSpecificPart()); return true; }
         openExternal(u);
+        return true;
+      }
+    });
+    web.setWebChromeClient(new WebChromeClient() {
+      // מיקום נוכחי לתכנון המסלול
+      @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) { cb.invoke(origin, true, false); return; }
+        geoOrigin = origin; geoCallback = cb;
+        requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+      }
+      // תמונת מוצר: מצלמה או גלריה
+      @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+        if (fileCallback != null) fileCallback.onReceiveValue(null);
+        fileCallback = cb;
+        Intent i;
+        if (params.isCaptureEnabled()) {
+          try {
+            File dir = new File(getCacheDir(), "camera");
+            dir.mkdirs();
+            File f = new File(dir, "photo-" + System.currentTimeMillis() + ".jpg");
+            cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+            i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, cameraUri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          } catch (Exception e) { cameraUri = null; i = null; }
+        } else {
+          cameraUri = null;
+          i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+        }
+        try { startActivityForResult(i, REQ_FILE); }
+        catch (Exception e) {
+          fileCallback = null; cb.onReceiveValue(null);
+          Toast.makeText(MainActivity.this, "לא נמצאה אפליקציית מצלמה או גלריה", Toast.LENGTH_LONG).show();
+        }
         return true;
       }
     });
@@ -111,7 +152,25 @@ public class MainActivity extends Activity {
     catch (Exception e) { Toast.makeText(this, "החיוג נכשל", Toast.LENGTH_LONG).show(); }
   }
 
+  @Override protected void onActivityResult(int code, int result, Intent data) {
+    super.onActivityResult(code, result, data);
+    if (code != REQ_FILE || fileCallback == null) return;
+    Uri[] out = null;
+    if (result == RESULT_OK) {
+      if (cameraUri != null) out = new Uri[] {cameraUri};
+      else if (data != null && data.getData() != null) out = new Uri[] {data.getData()};
+    }
+    fileCallback.onReceiveValue(out);
+    fileCallback = null;
+  }
+
   @Override public void onRequestPermissionsResult(int code, String[] p, int[] res) {
+    if (code == REQ_LOCATION && geoCallback != null) {
+      boolean ok = false;
+      for (int r : res) ok |= r == PackageManager.PERMISSION_GRANTED;
+      geoCallback.invoke(geoOrigin, ok, false);
+      geoCallback = null;
+    }
     if (code == REQ_CALL && pendingCall != null) {
       boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
       dial(pendingCall, ok ? Intent.ACTION_CALL : Intent.ACTION_DIAL);
