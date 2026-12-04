@@ -402,9 +402,9 @@
       deliver(v) { st.deliverId = v; st.view = 'deliver'; draw(); },
       back() { st.view = st.view === 'form' && st.form && st.form.fromDeliver ? 'deliver' : null; st.form = null; st.formErr = ''; draw(); },
       newOrder() { st.form = blankForm(); st.formErr = ''; st.view = 'form'; draw(); setTimeout(() => { const el = root.querySelector('#cust'); if (el) el.focus(); }, 50); },
-      edit() {
-        const o = findOrder(st.deliverId); if (!o) return;
-        st.form = { id: o.id, customer: o.customer || '', phone: o.phone || '', city: o.city || '', address: o.address || '', productId: o.productId || '', product: o.product || '', qty: o.qty == null ? '' : String(o.qty), amount: o.amount == null ? '' : String(o.amount), origProductId: o.productId, origQty: o.qty, fromDeliver: true };
+      edit(v) {
+        const o = findOrder(v || st.deliverId); if (!o) return;
+        st.form = { id: o.id, customer: o.customer || '', phone: o.phone || '', city: o.city || '', address: o.address || '', productId: o.productId || '', product: o.product || '', qty: o.qty == null ? '' : String(o.qty), amount: o.amount == null ? '' : String(o.amount), origProductId: o.productId, origQty: o.qty, fromDeliver: !v };
         if (!st.form.productId && o.product) { const p = st.products.find((x) => x.name === o.product); if (p) st.form.productId = p.id; }
         st.formErr = ''; st.view = 'form'; draw();
       },
@@ -431,6 +431,22 @@
           await db.deleteOrder(id);
           st.view = null; st.form = null; st.deliverId = null; draw();
           g.UI.toast(root, 'ההזמנה נמחקה', '');
+        });
+      },
+      orderMenu(v) {
+        const o = findOrder(v); if (!o || !db.isOpen(o)) return;
+        g.UI.sheet(root, `<h2>${esc(o.customer)}</h2><div class="mut">${esc([[o.address, o.city].filter(Boolean).join(', '), prodLabel(o), money(o.amount)].filter(Boolean).join(' · '))}</div>
+          <button type="button" class="btn ghost" style="min-height:52px;font-size:16px" data-s="edit">עריכת הזמנה</button>
+          <button type="button" class="btn" style="background:#A33E0B;min-height:52px" data-s="delete">מחיקת הזמנה</button>
+          <button type="button" class="link" data-s="close">ביטול</button>`, (a) => {
+          if (a === 'edit') actions.edit(o.id);
+          if (a === 'delete') {
+            g.UI.sheet(root, `<h2>למחוק את ההזמנה של ${esc(o.customer)}?</h2><button type="button" class="btn" style="background:#A33E0B" data-s="yes">מחיקה</button><button type="button" class="btn ghost" data-s="close">ביטול</button>`, async (b) => {
+              if (b !== 'yes') return;
+              await db.deleteOrder(o.id);
+              g.UI.toast(root, 'ההזמנה נמחקה', o.customer);
+            });
+          }
         });
       },
       async paid() {
@@ -536,7 +552,21 @@
       pickStreet(v) { st.form.address = v + ' '; fillSug(''); draw(); setTimeout(() => { const el = root.querySelector('#addr'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 0); }
     };
 
+    // לחיצה ארוכה על הזמנה פתוחה: תפריט עריכה ומחיקה
+    let press = null, suppressClick = false;
+    const endPress = () => { if (press) { clearTimeout(press.t); press = null; } };
+    root.addEventListener('pointerdown', (e) => {
+      suppressClick = false;
+      const b = e.target.closest('[data-a="deliver"]');
+      if (!b) return;
+      endPress();
+      press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; suppressClick = true; if (navigator.vibrate) navigator.vibrate(30); actions.orderMenu(b.dataset.v); }, 550) };
+    });
+    root.addEventListener('pointermove', (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) endPress(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => root.addEventListener(n, endPress));
+    root.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-a="deliver"]')) e.preventDefault(); });
     root.addEventListener('click', (e) => {
+      if (suppressClick && e.target.closest('[data-a="deliver"]')) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
       const b = e.target.closest('[data-a]');
       if (!b || !root.contains(b)) return;
       // לחיצה בתוך חלונית לא סוגרת אותה
