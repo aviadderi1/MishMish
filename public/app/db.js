@@ -25,7 +25,7 @@
       o('o5', 'אבי שני', '052-000-0105', 'קריית ים', 'שד׳ ירושלים 9', 'p1', 1, 370, 'paid', d(2)),
       o('o6', 'ליאת רז', '052-000-0106', 'עפולה', 'החשמונאים 5', 'p4', 4, 440, 'failed', d(3))
     ];
-    return { products, orders, seq: 100 };
+    return { products, orders, cash: {}, seq: 100 };
   }
   function swatch(color) {
     const c = document.createElement('canvas'); c.width = c.height = 120;
@@ -37,6 +37,7 @@
     let s;
     try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
     if (!s) s = seed();
+    if (!s.cash) s.cash = {};
     const subs = new Set();
     const commit = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* בזיכרון */ } subs.forEach((f) => f()); };
     const watch = (fn, cb) => { const run = () => cb(JSON.parse(JSON.stringify(fn()))); subs.add(run); setTimeout(run, 0); return () => subs.delete(run); };
@@ -66,7 +67,9 @@
         commit();
       },
       async deleteProduct(pid) { s.products = s.products.filter((p) => p.id !== pid); commit(); },
-      async addQty(pid, delta) { prod(pid).qty += delta; commit(); }
+      async addQty(pid, delta) { prod(pid).qty += delta; commit(); },
+      watchCash: (day, cb) => watch(() => s.cash[day] || null, cb),
+      async saveCash(day, c) { s.cash[day] = { ...c, day, countedAt: Date.now() }; commit(); }
     };
   }
 
@@ -80,6 +83,7 @@
     const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const inc = (n) => fb.firestore.FieldValue.increment(n);
     const now = () => fb.firestore.FieldValue.serverTimestamp();
+    const ms = (t) => (t && t.toMillis ? t.toMillis() : Number(t) || Date.now());
     const live = (q, cb) => q.onSnapshot((snap) => cb(docs(snap)), (e) => { console.error(e); g.onDbError && g.onDbError(e); });
     // בלי קליטה Firestore שומר מקומית וממשיך: לא מחכים לשרת יותר משנייה וחצי
     const quick = (p) => { p.catch((e) => { console.error(e); g.onDbError && g.onDbError(e); }); return Promise.race([p, new Promise((r) => setTimeout(r, 1500))]); };
@@ -127,7 +131,10 @@
         return quick(col('products').add({ ...f, createdAt: now() }));
       },
       deleteProduct: (id) => quick(col('products').doc(id).delete()),
-      addQty: (id, delta) => quick(col('products').doc(id).update({ qty: inc(delta) }))
+      addQty: (id, delta) => quick(col('products').doc(id).update({ qty: inc(delta) })),
+      // ספירת הקופה נשמרת באוסף reports, שההרשאות כבר מאפשרות
+      watchCash: (day, cb) => col('reports').doc('cash_' + day).onSnapshot((d) => cb(d.exists ? { ...d.data(), countedAt: ms(d.data().countedAt) } : null), (e) => console.error(e)),
+      saveCash: (day, c) => quick(col('reports').doc('cash_' + day).set({ ...c, day, kind: 'cash', countedAt: now() }))
     };
   }
 

@@ -40,11 +40,11 @@
 
   // דוח יום: כל ההזמנות של היום וסיכום
   const DCOLS = [['#', 60], ['לקוח', 250], ['עיר', 190], ['מוצר', 290], ['סטטוס', 170], ['סכום', 100]];
-  async function dayPdf(day, orders) {
+  async function dayPdf(day, orders, cash) {
     await fonts();
     const paid = orders.filter((o) => o.status === 'paid');
     const pages = chunk(orders, 24);
-    if (pages[pages.length - 1].length > 14) pages.push([]);
+    if (pages[pages.length - 1].length > 11) pages.push([]);
     const jpegs = [];
     for (let i = 0; i < pages.length; i++) {
       const p = page();
@@ -78,6 +78,16 @@
           p.text(b, M + 22, y + 36, '700 32px', '#15231D', 'left');
           y += 72;
         });
+        if (cash) {
+          const d = (cash.total || 0) - paid.reduce((s, o) => s + Number(o.amount || 0), 0);
+          [['נספר בקופה', money(cash.total)], [d === 0 ? 'הפרש' : d < 0 ? 'חסר בקופה' : 'עודף בקופה', money(Math.abs(d))]].forEach(([a, b], k) => {
+            if (k === 1) { p.x.fillStyle = d === 0 ? '#DDF0E8' : '#F9E7D8'; p.x.fillRect(M, y, boxW, 72); }
+            p.x.strokeStyle = '#D5DAD4'; p.x.lineWidth = 2; p.x.strokeRect(M, y, boxW, 72);
+            p.text(a, M + boxW - 22, y + 36, '400 30px', k === 1 && d ? '#6F2D08' : '#15231D');
+            p.text(b, M + 22, y + 36, '700 32px', k === 1 && d ? '#6F2D08' : '#15231D', 'left');
+            y += 72;
+          });
+        }
         const out = {};
         paid.forEach((o) => { out[o.product] = (out[o.product] || 0) + (Number(o.qty) || 0); });
         const names = Object.keys(out);
@@ -140,7 +150,7 @@
   }
 
   g.SoloReport = {
-    day: async (day, orders, share) => g.Report.deliver(await dayPdf(day, orders), `דוח-יום-${day}.pdf`, share),
+    day: async (day, orders, share, cash) => g.Report.deliver(await dayPdf(day, orders, cash), `דוח-יום-${day}.pdf`, share),
     stock: async (products, share) => g.Report.deliver(await stockPdf(products), `דוח-מלאי-${new Date().toISOString().slice(0, 10)}.pdf`, share),
     dayPdf, stockPdf
   };

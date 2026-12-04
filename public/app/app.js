@@ -25,9 +25,16 @@
       tab: 'orders', view: null, day: today(), sumDay: today(),
       products: [], open: [], months: {},
       form: null, deliverId: null, cal: null, product: null,
-      routing: false, search: null, busy: false
+      routing: false, search: null, busy: false, cash: {}, cashForm: null
     };
     const monthSubs = {};
+    const cashSubs = {};
+    const NOTES = [[200, '#1F5FA8'], [100, '#B8660F'], [50, '#23784F'], [20, '#B3363A']];
+    function ensureCash(day) {
+      if (cashSubs[day]) return;
+      cashSubs[day] = db.watchCash(day, (c) => { st.cash[day] = c; draw(); });
+    }
+    const cashTotal = (c) => NOTES.reduce((s, [v]) => s + v * (num(c.counts && c.counts[v]) || 0), 0) + num(c.coins);
 
     /* ---------- נתונים ---------- */
     function ensureMonth(m) {
@@ -229,11 +236,47 @@
             <div class="tile"><b>${paid.length} מתוך ${all.length}</b><span>משלוחים נמסרו</span></div>
             <div class="tile"><b>${money(sum(notPaid))}</b><span>${isToday ? 'עוד לא נגבו' : 'לא נגבו'}</span></div>
           </div>
+          ${cashCard(day, sum(paid))}
           <section class="card pad"><h2 style="font-size:17px">יצא מהמלאי ${isToday ? 'היום' : 'ביום הזה'}</h2>
             ${Object.keys(out).length ? Object.keys(out).map((k) => `<div class="row"><span>${esc(k)}</span><b>${out[k]}</b></div>`).join('') : '<div class="mut">עוד לא יצא כלום</div>'}</section>
           <button type="button" class="btn" data-a="dayPdf" ${all.length ? '' : 'disabled'}>דוח PDF של ${isToday ? 'היום' : 'היום הזה'}</button>
         </main>
         ${nav()}`;
+    }
+
+    function cashCard(day, expected) {
+      ensureCash(day);
+      const c = st.cash[day];
+      const counted = c ? cashTotal(c) : null, d = c ? counted - expected : 0;
+      const when = c && c.countedAt ? new Date(c.countedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';
+      return `<section class="card pad" style="border:2px solid #123C2F">
+          <div class="row"><h2 style="font-size:17px">ספירת קופה</h2>${when ? `<span class="mut" style="font-size:13px">נספר ב-${esc(when)}</span>` : ''}</div>
+          <div class="row"><span>נגבה לפי ההזמנות</span><b>${money(expected)}</b></div>
+          ${c ? `<div class="row"><span>נספר בקופה</span><b>${money(counted)}</b></div>
+            <div class="row" style="padding:8px 10px;border-radius:8px;font-weight:700;background:${d === 0 ? '#DDF0E8' : '#F9E7D8'};color:${d === 0 ? '#0B5443' : '#6F2D08'}"><span>${d === 0 ? 'מתאים בדיוק' : d < 0 ? 'חסר' : 'עודף'}</span><span>${money(Math.abs(d))}</span></div>` : '<div class="mut">עוד לא ספרת את הקופה של היום הזה</div>'}
+          <button type="button" class="btn" data-a="cashOpen">${c ? 'ספירה מחדש' : 'ספירת קופה'}</button>
+        </section>`;
+    }
+
+    function cashView() {
+      const f = st.cashForm, day = st.sumDay;
+      const expected = dayOrders(day).filter((o) => o.status === 'paid').reduce((s, o) => s + num(o.amount), 0);
+      const total = cashTotal(f), d = total - expected;
+      return `<header class="hdr"><div class="top"><h1>ספירת קופה</h1><button type="button" class="btn hdrbtn" data-a="back">ביטול</button></div>
+          <div class="sub">${esc(new Date(day + 'T12:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }))} · לחיצה על שטר מוסיפה אותו</div></header>
+        <main class="main" style="gap:8px">
+          ${NOTES.map(([v, color]) => `<div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+              <button type="button" class="note" style="background:${color};height:82px" data-a="cashNote" data-v="${v}" data-d="1" aria-label="הוספת שטר ${v} שקלים"><i class="n1"></i><i class="n2" style="top:12px"></i><b style="font-size:36px;top:10px">${v}</b><span style="bottom:10px">שקלים</span></button>
+              <div class="note-side"><b>× ${num(f.counts[v])}</b><span class="mut" style="font-size:13px">${money(v * num(f.counts[v]))}</span><button type="button" style="width:64px;height:40px;font-size:22px" data-a="cashNote" data-v="${v}" data-d="-1" aria-label="הורדת שטר ${v}">−</button></div></div>`).join('')}
+          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0"><label for="coins" style="flex:1;font-size:15px;font-weight:500">מטבעות (סכום כולל)</label>
+            <input id="coins" class="inp" style="width:110px;font-weight:600;font-size:18px" data-f="cash.coins" value="${esc(f.coins)}" inputmode="numeric" autocomplete="off"></div>
+        </main>
+        <div class="footer">
+          <div class="row" style="font-size:15px"><span>נגבה לפי ההזמנות</span><b>${money(expected)}</b></div>
+          <div class="row" style="align-items:baseline"><span style="font-size:16px">נספר</span><span id="cashTotal" style="font-size:32px;font-weight:700;color:#123C2F">${money(total)}</span></div>
+          <div id="cashDiff" class="row" style="padding:8px 10px;border-radius:8px;font-weight:700;background:${d === 0 ? '#DDF0E8' : '#F9E7D8'};color:${d === 0 ? '#0B5443' : '#6F2D08'}"><span>${d === 0 ? 'מתאים בדיוק' : d < 0 ? 'חסר' : 'עודף'}</span><span>${money(Math.abs(d))}</span></div>
+          <button type="button" class="btn" style="min-height:56px;font-size:18px;font-weight:700" data-a="cashSave" ${st.busy ? 'disabled' : ''}>שמירת הספירה</button>
+        </div>`;
     }
 
     function stockView() {
@@ -310,6 +353,7 @@
       if (st.view === 'form') html = formView();
       else if (st.view === 'deliver') html = deliverView();
       else if (st.view === 'search') html = searchView();
+      else if (st.view === 'cash') html = cashView();
       else if (st.tab === 'summary') html = summaryView();
       else if (st.tab === 'stock') html = stockView();
       else html = ordersView();
@@ -426,12 +470,32 @@
         if (db.isOpen(o)) { st.deliverId = o.id; st.view = 'deliver'; } else { st.tab = 'orders'; st.view = null; st.day = o.day; ensureMonth(o.day.slice(0, 7)); }
         draw();
       },
+      cashOpen() {
+        const c = st.cash[st.sumDay];
+        st.cashForm = { counts: { ...((c && c.counts) || {}) }, coins: c && c.coins ? String(c.coins) : '' };
+        st.view = 'cash'; draw();
+      },
+      cashNote(v, e) {
+        const d = Number(e.target.closest('[data-d]').dataset.d);
+        st.cashForm.counts[v] = Math.max(0, num(st.cashForm.counts[v]) + d); draw();
+      },
+      async cashSave() {
+        const f = st.cashForm, day = st.sumDay;
+        const counts = {}; NOTES.forEach(([v]) => { counts[v] = num(f.counts[v]); });
+        const expected = dayOrders(day).filter((o) => o.status === 'paid').reduce((s, o) => s + num(o.amount), 0);
+        const c = { counts, coins: num(f.coins), total: 0, expected };
+        c.total = cashTotal(c);
+        st.busy = true; draw();
+        try { await db.saveCash(day, c); st.view = null; st.cashForm = null; g.UI.toast(root, 'הספירה נשמרה', `נספרו ${money(c.total)}`); }
+        catch (e) { g.UI.toast(root, 'הספירה לא נשמרה', 'נסה שוב'); }
+        st.busy = false; draw();
+      },
       sumDay(v) { st.sumDay = v; ensureMonth(v.slice(0, 7)); draw(); },
       async dayPdf(v, e) {
         const day = st.sumDay, isToday = day === today();
         const os = dayOrders(day).concat(isToday ? st.open.filter((o) => o.day !== day) : []);
         e.target.disabled = true;
-        try { await g.SoloReport.day(day, os, false); } catch (x) { console.error(x); g.UI.toast(root, 'הדוח לא נוצר', 'נסה שוב'); }
+        try { await g.SoloReport.day(day, os, false, st.cash[day]); } catch (x) { console.error(x); g.UI.toast(root, 'הדוח לא נוצר', 'נסה שוב'); }
         e.target.disabled = false;
       },
       async stockPdf(v, e) {
@@ -484,10 +548,10 @@
       const k = e.target.dataset && e.target.dataset.f;
       if (!k) return;
       const [obj, key] = k.includes('.') ? k.split('.') : ['form', k];
-      const target = obj === 'form' ? st.form : obj === 'product' ? st.product : st.search;
+      const target = obj === 'form' ? st.form : obj === 'product' ? st.product : obj === 'cash' ? st.cashForm : st.search;
       if (!target) return;
       target[key] = e.target.value;
-      if (obj === 'search') draw();
+      if (obj === 'search' || obj === 'cash') draw();
       if (obj === 'form' && (key === 'productId' || key === 'qty')) draw();
       if (obj === 'form' && key === 'address') suggestStreets();
     });
