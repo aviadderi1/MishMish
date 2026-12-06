@@ -5,6 +5,10 @@
   const digits = (s) => String(s || '').replace(/\D/g, '');
   const OPEN = ['new', 'sent'];
   const isOpen = (o) => OPEN.includes(o.status);
+  // המוצרים של הזמנה: רשימת items, או מוצר יחיד בהזמנות ישנות
+  const itemsOf = (o) => (Array.isArray(o.items) && o.items.length ? o.items : (o.productId || o.product ? [{ productId: o.productId || null, product: o.product || '', qty: Number(o.qty) || 0 }] : []));
+  g.orderItems = itemsOf;
+  g.orderLabel = (o) => itemsOf(o).map((i) => (i.product || '') + (Number(i.qty) > 0 ? ` × ${i.qty}` : '')).join(', ');
   // כניסה אוטומטית בלי סיסמה: חשבון קבוע של האפליקציה
   const APP_EMAIL = 'app@mishmish.app';
   const APP_PASS = 'mishmish-solo-2026';
@@ -44,7 +48,8 @@
     const id = () => 'x' + (++s.seq);
     const order = (oid) => s.orders.find((o) => o.id === oid);
     const prod = (pid) => s.products.find((p) => p.id === pid);
-    const move = (o, sign) => { const p = o.productId && prod(o.productId); if (p) p.qty += sign * (Number(o.qty) || 0); };
+    // sign -1 במסירה: יורד מהמלאי ונספר כ"יצא"; sign 1 בהחזרה
+    const move = (o, sign) => itemsOf(o).forEach((i) => { const p = i.productId && prod(i.productId); const q = Number(i.qty) || 0; if (p) { p.qty += sign * q; p.out = (Number(p.out) || 0) - sign * q; } });
     return {
       demo: true, today: dayKey, digits, isOpen,
       ready: () => Promise.resolve(),
@@ -104,7 +109,14 @@
       const o = snap.data() || {};
       const b = fs.batch();
       b.update(ref, fields);
-      if (sign && o.productId && Number(o.qty)) b.update(col('products').doc(o.productId), { qty: inc(sign * Number(o.qty)) });
+      if (sign) {
+        for (const i of itemsOf(o)) {
+          const q = Number(i.qty) || 0;
+          if (!i.productId || !q) continue;
+          const pref = col('products').doc(i.productId);
+          if ((await pref.get()).exists) b.update(pref, { qty: inc(sign * q), out: inc(-sign * q) }); // מוצר שנמחק לא נוצר מחדש
+        }
+      }
       return b.commit();
     };
     return {

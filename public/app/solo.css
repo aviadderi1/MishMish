@@ -57,3 +57,18 @@
 .warnline{font-size:13px;color:#A33E0B}
 .banner{background:#F9E0D6;color:#7A2B07;font-size:14px;padding:8px 14px;flex-shrink:0;line-height:1.4}
 .btn.paid{background:#2E9B67;min-height:72px;font-size:23px;font-weight:700;border-radius:16px}
+
+.items{display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.itemrow{display:grid;grid-template-columns:minmax(0,1fr) 64px 44px;gap:8px;align-items:center}
+.itemhead{font-size:14px;font-weight:500}
+.itemhead span:nth-child(2){text-align:center}
+.itemrow select,.itemrow input{width:100%;height:48px;border:1px solid #B9C2BB;border-radius:10px;background:#fff;color:#15231D;padding:0 10px;font-size:16px;min-width:0}
+.itemrow input{text-align:center;font-weight:600;padding:0 4px}
+.itemdel{height:48px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#A33E0B;font-size:20px;font-weight:600;cursor:pointer}
+.itemdel:disabled{opacity:.35;cursor:default}
+.itemadd{min-height:46px;border:1px dashed var(--pri);border-radius:10px;background:transparent;color:var(--pri);font-weight:600;font-size:15px;cursor:pointer}
+.sst th{font-size:13px;color:var(--mut);font-weight:600;text-align:center;padding:4px 2px}
+.sst th:first-child,.sst td:first-child{text-align:right}
+.sst td{text-align:center}
+.sst .outc{color:#A33E0B}
+.sst tfoot td{font-weight:700;border-top:2px solid #123C2F}

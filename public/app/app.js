@@ -49,8 +49,7 @@
       return [...map.values()].sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
     }
     const findOrder = (id) => st.open.find((o) => o.id === id) || Object.values(st.months).flat().find((o) => o.id === id) || (st.search && st.search.all && st.search.all.find((o) => o.id === id));
-    const productOf = (o) => st.products.find((p) => p.id === o.productId);
-    const prodLabel = (o) => (o.product || '') + (Number(o.qty) > 0 ? ` × ${o.qty}` : '');
+    const prodLabel = (o) => g.orderLabel(o);
     const sortedProducts = () => [...st.products].sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
 
     /* ---------- מסלול מהמיקום הנוכחי ---------- */
@@ -163,7 +162,7 @@
           <h1 style="font-size:30px">${esc(o.customer)}</h1><div style="font-size:17px;color:#E2ECE6">${esc([o.address, o.city].filter(Boolean).join(', '))}</div></header>
         ${banner()}
         <main class="main">
-          <section class="prodcard"><div>למסור ללקוח</div><b>${esc(prodLabel(o) || '—')}</b></section>
+          <section class="prodcard"><div>למסור ללקוח</div>${g.orderItems(o).length ? g.orderItems(o).map((i) => `<b style="display:block">${esc(i.product)}${Number(i.qty) > 0 ? ' × ' + esc(i.qty) : ''}</b>`).join('') : '<b>—</b>'}</section>
           <section class="collectbox"><div>לגבות במזומן</div><b>${money(o.amount)}</b></section>
         </main>
         <div class="footer">
@@ -176,10 +175,18 @@
       const f = st.form, editing = !!f.id;
       const field = (id, label, key, attrs = '') => `<div class="field"><label for="${id}">${label}</label><input id="${id}" data-f="${key}" value="${esc(f[key] == null ? '' : f[key])}" ${attrs}></div>`;
       const ps = sortedProducts();
-      const p = st.products.find((x) => x.id === f.productId);
-      const wantQty = num(f.qty) || 0;
-      const stockLeft = p ? num(p.qty) + (editing && f.origProductId === p.id ? num(f.origQty) : 0) : null;
-      const opts = ps.map((x) => `<option value="${esc(x.id)}" ${x.id === f.productId ? 'selected' : ''}>${esc(x.name)} (נשארו ${num(x.qty)})</option>`).join('');
+      // כמה מכל מוצר מבוקש בכל השורות, מול מה שיש במלאי
+      const want = {};
+      f.items.forEach((it) => { if (it.productId) want[it.productId] = (want[it.productId] || 0) + num(it.qty); });
+      const short = Object.keys(want).map((id) => st.products.find((x) => x.id === id)).filter((p) => p && want[p.id] > num(p.qty));
+      const line = (it, i) => {
+        const known = st.products.find((x) => x.id === it.productId);
+        const opts = ps.map((x) => `<option value="${esc(x.id)}" ${x.id === it.productId ? 'selected' : ''}>${esc(x.name)} (נשארו ${num(x.qty)})</option>`).join('');
+        return `<div class="itemrow">
+            <select data-item="${i}" data-k="productId" aria-label="מוצר ${i + 1}"><option value="">בחר מוצר</option>${opts}${it.productId && !known ? `<option value="${esc(it.productId)}" selected>${esc(it.product || 'מוצר שנמחק')}</option>` : ''}</select>
+            <input data-item="${i}" data-k="qty" value="${esc(it.qty)}" inputmode="numeric" autocomplete="off" aria-label="כמות מוצר ${i + 1}">
+            <button type="button" class="itemdel" data-a="itemDel" data-v="${i}" aria-label="הסרת מוצר ${i + 1}" ${f.items.length < 2 ? 'disabled' : ''}>×</button></div>`;
+      };
       return `<header class="hdr"><div class="top"><div><div class="sub">${esc(new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>${editing ? 'עריכת הזמנה' : 'הזמנה חדשה'}</h1></div>
           <button type="button" class="btn hdrbtn" data-a="back">ביטול</button></div></header>
         ${banner()}
@@ -187,13 +194,11 @@
           ${field('cust', 'שם הלקוח', 'customer', 'autocomplete="off"')}
           ${field('phone', 'טלפון', 'phone', 'type="tel" dir="ltr" style="text-align:right" autocomplete="off"')}
           <div class="two">${field('city', 'עיר', 'city', 'autocomplete="off"')}<div class="sugwrap">${field('addr', 'רחוב ומספר', 'address', 'autocomplete="off"')}<div class="sug" id="sug-addr"></div></div></div>
-          <div style="display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:12px">
-            <div class="field"><label for="prod">מוצר מהמלאי</label>${ps.length
-              ? `<select id="prod" data-f="productId"><option value="">בחר מוצר</option>${opts}${f.productId && !p ? `<option value="${esc(f.productId)}" selected>${esc(f.product)}</option>` : ''}</select>`
-              : '<div class="mut" style="min-height:48px;display:flex;align-items:center">אין מוצרים. הוסף בלשונית מלאי.</div>'}</div>
-            ${field('qty', 'כמות', 'qty', 'inputmode="numeric" autocomplete="off"')}
-          </div>
-          ${p && wantQty > stockLeft ? `<div class="warnline">במלאי יש רק ${stockLeft} יחידות</div>` : ''}
+          ${ps.length ? `<section class="items"><div class="itemrow itemhead"><span>מוצרים מהמלאי</span><span>כמות</span><span></span></div>
+            ${f.items.map(line).join('')}
+            <button type="button" class="itemadd" data-a="itemAdd">+ הוסף מוצר נוסף</button></section>
+            ${short.map((p) => `<div class="warnline">במלאי יש רק ${num(p.qty)} ${esc(p.name)}</div>`).join('')}`
+            : '<div class="mut">אין מוצרים במלאי. אפשר להוסיף בלשונית מלאי.</div>'}
           <div class="two">${field('amount', 'סכום לגבייה (₪)', 'amount', 'inputmode="decimal" autocomplete="off"')}${field('fee', 'מחיר משלוח לנהג (₪)', 'fee', 'inputmode="decimal" autocomplete="off"')}</div>
           ${st.formErr ? `<div class="err" role="alert">${esc(st.formErr)}</div>` : ''}
           <button type="button" class="btn" data-a="saveOrder" ${st.busy ? 'disabled' : ''}>${editing ? 'שמירת שינויים' : 'שמירת הזמנה'}</button>
@@ -222,7 +227,7 @@
       const notPaid = all.filter((o) => o.status !== 'paid');
       const sum = (l) => l.reduce((s, o) => s + num(o.amount), 0);
       const out = {};
-      paid.forEach((o) => { const k = o.product || 'ללא מוצר'; out[k] = (out[k] || 0) + (num(o.qty) || 0); });
+      paid.forEach((o) => g.orderItems(o).forEach((i) => { const k = i.product || 'ללא מוצר'; out[k] = (out[k] || 0) + (num(i.qty) || 0); }));
       const prev = new Date(day + 'T12:00'); prev.setDate(prev.getDate() - 1);
       const next = new Date(day + 'T12:00'); next.setDate(next.getDate() + 1);
       const short = new Date(day + 'T12:00').toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -291,7 +296,8 @@
       return `<header class="hdr"><h1>מלאי</h1><div class="sub">${ps.length} מוצרים · ${units} יחידות</div></header>
         ${banner()}
         <main class="main">
-          ${ps.length ? `<div class="two"><button type="button" class="btn ghost" data-a="stockPdf" data-v="open">דוח מלאי PDF</button><button type="button" class="btn ghost" data-a="stockPdf" data-v="share">שיתוף הדוח</button></div>` : ''}
+          ${ps.length ? `<div class="two"><button type="button" class="btn ghost" data-a="stockPdf" data-v="open">דוח מלאי PDF</button><button type="button" class="btn ghost" data-a="stockPdf" data-v="share">שיתוף הדוח</button></div>
+            <button type="button" class="btn ghost" style="background:#E1ECF7;color:#173F70;border-color:#E1ECF7" data-a="stockStart">מלאי התחלתי</button>` : ''}
           ${ps.map((p) => `<div class="prow">
               <button type="button" class="tap" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0" data-a="editProduct" data-v="${esc(p.id)}" aria-label="עריכת ${esc(p.name)}">
                 ${p.photo ? `<img class="pimg" src="${esc(p.photo)}" alt="">` : '<span class="pimg">אין תמונה</span>'}
@@ -369,7 +375,7 @@
     }
 
     /* ---------- פעולות ---------- */
-    const blankForm = () => ({ customer: '', phone: '', city: '', address: '', productId: '', product: '', qty: '1', amount: '', fee: '' });
+    const blankForm = () => ({ customer: '', phone: '', city: '', address: '', items: [{ productId: '', product: '', qty: '1' }], amount: '', fee: '' });
     async function compress(file) {
       const url = URL.createObjectURL(file);
       try {
@@ -410,16 +416,24 @@
       newOrder() { st.form = blankForm(); st.formErr = ''; st.view = 'form'; draw(); setTimeout(() => { const el = root.querySelector('#cust'); if (el) el.focus(); }, 50); },
       edit(v) {
         const o = findOrder(v || st.deliverId); if (!o) return;
-        st.form = { id: o.id, customer: o.customer || '', phone: o.phone || '', city: o.city || '', address: o.address || '', productId: o.productId || '', product: o.product || '', qty: o.qty == null ? '' : String(o.qty), amount: o.amount == null ? '' : String(o.amount), fee: o.fee == null ? '' : String(o.fee), origProductId: o.productId, origQty: o.qty, fromDeliver: !v };
-        if (!st.form.productId && o.product) { const p = st.products.find((x) => x.name === o.product); if (p) st.form.productId = p.id; }
+        const items = g.orderItems(o).map((i) => {
+          let pid = i.productId || '';
+          if (!pid && i.product) { const p = st.products.find((x) => x.name === i.product); if (p) pid = p.id; }
+          return { productId: pid, product: i.product || '', qty: String(i.qty || 1) };
+        });
+        st.form = { id: o.id, customer: o.customer || '', phone: o.phone || '', city: o.city || '', address: o.address || '', items: items.length ? items : [{ productId: '', product: '', qty: '1' }], amount: o.amount == null ? '' : String(o.amount), fee: o.fee == null ? '' : String(o.fee), fromDeliver: !v };
         st.formErr = ''; st.view = 'form'; draw();
       },
       async saveOrder() {
         const f = st.form;
-        const p = st.products.find((x) => x.id === f.productId);
         if (!f.customer.trim()) { st.formErr = 'חסר שם לקוח'; return draw(); }
-        if (st.products.length && !f.productId) { st.formErr = 'בחר מוצר מהמלאי'; return draw(); }
-        const o = { customer: f.customer.trim(), phone: f.phone.trim(), city: f.city.trim(), address: f.address.trim(), productId: f.productId || null, product: p ? p.name : (f.product || ''), qty: num(f.qty) || 1, amount: num(f.amount), fee: num(f.fee) };
+        const items = f.items.filter((it) => it.productId).map((it) => {
+          const p = st.products.find((x) => x.id === it.productId);
+          return { productId: it.productId, product: p ? p.name : (it.product || ''), qty: num(it.qty) || 1 };
+        });
+        if (st.products.length && !items.length) { st.formErr = 'בחר לפחות מוצר אחד מהמלאי'; return draw(); }
+        const o = { customer: f.customer.trim(), phone: f.phone.trim(), city: f.city.trim(), address: f.address.trim(), items, productId: null, qty: null, amount: num(f.amount), fee: num(f.fee) };
+        o.product = g.orderLabel(o);
         if (f.id) o.id = f.id;
         st.busy = true; draw();
         try {
@@ -438,6 +452,18 @@
           st.view = null; st.form = null; st.deliverId = null; draw();
           g.UI.toast(root, 'ההזמנה נמחקה', '');
         });
+      },
+      itemAdd() { st.form.items.push({ productId: '', product: '', qty: '1' }); draw(); const s = root.querySelectorAll('.itemrow select'); if (s.length) s[s.length - 1].focus(); },
+      itemDel(v) { if (st.form.items.length > 1) { st.form.items.splice(Number(v), 1); draw(); } },
+      stockStart() {
+        const ps = sortedProducts();
+        const start = (p) => num(p.qty) + num(p.out);
+        const tot = (f) => ps.reduce((s, p) => s + f(p), 0);
+        g.UI.sheet(root, `<h2>מלאי התחלתי</h2><div class="mut">הכמות שספרת והכנסת לכל מוצר, כמה יצא במשלוחים וכמה נשאר</div>
+          <table class="tbl sst"><thead><tr><th scope="col">מוצר</th><th scope="col">התחלתי</th><th scope="col">יצא</th><th scope="col">נשאר</th></tr></thead>
+          <tbody>${ps.map((p) => `<tr><td>${esc(p.name)}</td><td>${start(p)}</td><td class="outc">${num(p.out)}</td><td><b>${num(p.qty)}</b></td></tr>`).join('')}</tbody>
+          <tfoot><tr><td>סך הכול</td><td>${tot(start)}</td><td class="outc">${tot((p) => num(p.out))}</td><td>${tot((p) => num(p.qty))}</td></tr></tfoot></table>
+          <button type="button" class="btn ghost" data-s="close">סגירה</button>`, () => {});
       },
       settings() {
         let ver = '';
@@ -509,7 +535,7 @@
           <div class="mut">${esc([o.address, o.city].filter(Boolean).join(', '))}<br>${esc(prodLabel(o))} · ${STATUS[o.status]}${o.failReason ? ' · ' + esc(o.failReason) : ''}</div>
           ${o.phone ? `<a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${hiddenTel(o.phone)}">חיוג מחסוי</a>` : ''}
           <button type="button" class="btn" data-s="reopen">החזרה להזמנות הפתוחות</button>
-          ${o.status === 'paid' && o.productId ? '<div class="mut" style="font-size:13px">הכמות תחזור למלאי</div>' : ''}
+          ${o.status === 'paid' && g.orderItems(o).some((i) => i.productId) ? '<div class="mut" style="font-size:13px">הכמות תחזור למלאי</div>' : ''}
           <button type="button" class="btn ghost" data-s="close">סגירה</button>`, async (a) => {
           if (a !== 'reopen') return;
           await db.reopen(o.id);
@@ -611,6 +637,11 @@
       if (f) { e.preventDefault(); f(b.dataset.v, { target: b }); }
     });
     root.addEventListener('input', (e) => {
+      if (e.target.dataset && e.target.dataset.item != null && st.form) {
+        const it = st.form.items[Number(e.target.dataset.item)];
+        if (it) { it[e.target.dataset.k] = e.target.value; if (e.target.tagName === 'SELECT') draw(); else updateShort(); }
+        return;
+      }
       if (e.target.id === 'resetConfirm') { const go = root.querySelector('#resetGo'); if (go) go.disabled = e.target.value.trim() !== 'מחק'; return; }
       const k = e.target.dataset && e.target.dataset.f;
       if (!k) return;
@@ -619,16 +650,25 @@
       if (!target) return;
       target[key] = e.target.value;
       if (obj === 'search' || obj === 'cash') draw();
-      if (obj === 'form' && (key === 'productId' || key === 'qty')) draw();
       if (obj === 'form' && key === 'address') suggestStreets();
     });
     root.addEventListener('change', async (e) => {
-      if (e.target.id === 'prod') { st.form.productId = e.target.value; draw(); return; }
+      if (e.target.dataset && e.target.dataset.item != null && e.target.tagName === 'SELECT' && st.form) { const it = st.form.items[Number(e.target.dataset.item)]; if (it) { it.productId = e.target.value; draw(); } return; }
       if ((e.target.id === 'cam' || e.target.id === 'gal') && e.target.files && e.target.files[0] && st.product) {
         try { st.product.photo = await compress(e.target.files[0]); } catch (x) { st.product.err = 'לא הצלחתי לקרוא את התמונה'; }
         draw();
       }
     });
+    // עדכון אזהרת המלאי בזמן הקלדה בלי לצייר מחדש את הטופס
+    function updateShort() {
+      const f = st.form; if (!f) return;
+      const want = {};
+      f.items.forEach((it) => { if (it.productId) want[it.productId] = (want[it.productId] || 0) + num(it.qty); });
+      const html = Object.keys(want).map((id) => st.products.find((x) => x.id === id)).filter((p) => p && want[p.id] > num(p.qty)).map((p) => `<div class="warnline">במלאי יש רק ${num(p.qty)} ${esc(p.name)}</div>`).join('');
+      root.querySelectorAll('.warnline').forEach((w) => w.remove());
+      const sec = root.querySelector('.items');
+      if (sec && html) sec.insertAdjacentHTML('afterend', html);
+    }
     const fillSug = (html) => { const s = root.querySelector('#sug-addr'); if (s) { s.innerHTML = html; s.style.display = html ? 'block' : 'none'; } };
     async function suggestStreets() {
       const typed = (st.form.address || '').trim();

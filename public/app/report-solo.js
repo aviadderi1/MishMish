@@ -56,7 +56,7 @@
       y += rowH;
       pages[i].forEach((o, n) => {
         let cx = W - M - 14;
-        const cells = [String(i * 24 + n + 1), o.customer, o.city, o.product + (o.qty ? ` × ${o.qty}` : ''), LABEL[o.status] || '', money(o.amount)];
+        const cells = [String(i * 24 + n + 1), o.customer, o.city, g.orderLabel(o), LABEL[o.status] || '', money(o.amount)];
         cells.forEach((cell, k) => {
           const w = DCOLS[k][1], font = (k === 1 || k === 5 ? '500' : '400') + ' 26px';
           const ink = k === 4 && o.status !== 'paid' ? '#A33E0B' : '#15231D';
@@ -89,7 +89,7 @@
           });
         }
         const out = {};
-        paid.forEach((o) => { out[o.product] = (out[o.product] || 0) + (Number(o.qty) || 0); });
+        paid.forEach((o) => g.orderItems(o).forEach((i) => { out[i.product] = (out[i.product] || 0) + (Number(i.qty) || 0); }));
         const names = Object.keys(out);
         if (names.length) {
           y += 50;
