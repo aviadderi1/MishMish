@@ -67,7 +67,10 @@
 .itemdel{height:48px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#A33E0B;font-size:20px;font-weight:600;cursor:pointer}
 .itemdel:disabled{opacity:.35;cursor:default}
 .itemadd{min-height:46px;border:1px dashed var(--pri);border-radius:10px;background:transparent;color:var(--pri);font-weight:600;font-size:15px;cursor:pointer}
-.sst th{font-size:13px;color:var(--mut);font-weight:600;text-align:center;padding:4px 2px}
+.sst thead th{background:#123C2F;color:#fff;font-size:15px;font-weight:700;text-align:center;padding:10px 4px}
+.sst thead th:first-child{border-radius:0 8px 8px 0;padding-right:10px}
+.sst thead th:last-child{border-radius:8px 0 0 8px}
+.sst td:first-child{padding-right:10px}
 .sst th:first-child,.sst td:first-child{text-align:right}
 .sst td{text-align:center}
 .sst .outc{color:#A33E0B}
