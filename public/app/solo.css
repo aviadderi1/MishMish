@@ -75,3 +75,6 @@
 .sst td{text-align:center}
 .sst .outc{color:#A33E0B}
 .sst tfoot td{font-weight:700;border-top:2px solid #123C2F}
+/* חלונית ארוכה: נגללת בתוך המסך, והכותרות של הטבלה נשארות למעלה */
+.solo .scrim .sheet{max-height:92%;overflow-y:auto}
+.sst thead th{position:sticky;top:-20px;z-index:1}
