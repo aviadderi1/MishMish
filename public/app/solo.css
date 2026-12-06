@@ -78,3 +78,7 @@
 /* חלונית ארוכה: נגללת בתוך המסך, והכותרות של הטבלה נשארות למעלה */
 .solo .scrim .sheet{max-height:92%;overflow-y:auto}
 .sst thead th{position:sticky;top:-20px;z-index:1}
+/* כפתור חיוג גדול יותר */
+.hcall{width:68px;height:68px}
+.hcall svg{width:28px;height:28px}
+.hcall span{font-size:12px;font-weight:600}
