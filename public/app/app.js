@@ -455,14 +455,27 @@
       },
       itemAdd() { st.form.items.push({ productId: '', product: '', qty: '1' }); draw(); const s = root.querySelectorAll('.itemrow select'); if (s.length) s[s.length - 1].focus(); },
       itemDel(v) { if (st.form.items.length > 1) { st.form.items.splice(Number(v), 1); draw(); } },
-      stockStart() {
+      async stockStart(v, e) {
         const ps = sortedProducts();
-        const start = (p) => num(p.qty) + num(p.out);
+        // "יצא" מחושב מכל ההזמנות שסומנו בוצע ושולם, כולל הזמנות מלפני שהכפתור נוסף
+        let all;
+        if (e && e.target) e.target.disabled = true;
+        try { all = await db.allOrders(); } catch (x) { all = null; }
+        if (e && e.target) e.target.disabled = false;
+        if (!all) { g.UI.toast(root, 'לא הצלחתי לטעון את ההזמנות', 'בדוק אינטרנט ונסה שוב'); return; }
+        const outBy = {};
+        const byName = {}; ps.forEach((p) => { byName[p.name] = p.id; });
+        all.filter((o) => o.status === 'paid').forEach((o) => g.orderItems(o).forEach((i) => {
+          const id = i.productId || byName[i.product];
+          if (id) outBy[id] = (outBy[id] || 0) + (num(i.qty) || 0);
+        }));
+        ps.forEach((p) => { p.outCalc = outBy[p.id] || 0; });
+        const start = (p) => num(p.qty) + p.outCalc;
         const tot = (f) => ps.reduce((s, p) => s + f(p), 0);
         g.UI.sheet(root, `<h2>מלאי התחלתי</h2><div class="mut">הכמות שספרת והכנסת לכל מוצר, כמה יצא במשלוחים וכמה נשאר</div>
           <table class="tbl sst"><thead><tr><th scope="col">מוצר</th><th scope="col">התחלתי</th><th scope="col">יצא</th><th scope="col">נשאר</th></tr></thead>
-          <tbody>${ps.map((p) => `<tr><td>${esc(p.name)}</td><td>${start(p)}</td><td class="outc">${num(p.out)}</td><td><b>${num(p.qty)}</b></td></tr>`).join('')}</tbody>
-          <tfoot><tr><td>סך הכול</td><td>${tot(start)}</td><td class="outc">${tot((p) => num(p.out))}</td><td>${tot((p) => num(p.qty))}</td></tr></tfoot></table>
+          <tbody>${ps.map((p) => `<tr><td>${esc(p.name)}</td><td>${start(p)}</td><td class="outc">${p.outCalc}</td><td><b>${num(p.qty)}</b></td></tr>`).join('')}</tbody>
+          <tfoot><tr><td>סך הכול</td><td>${tot(start)}</td><td class="outc">${tot((p) => p.outCalc)}</td><td>${tot((p) => num(p.qty))}</td></tr></tfoot></table>
           <button type="button" class="btn ghost" data-s="close">סגירה</button>`, () => {});
       },
       settings() {
