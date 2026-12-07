@@ -76,7 +76,9 @@
       watchCash: (day, cb) => watch(() => s.cash[day] || null, cb),
       async saveCash(day, c) { s.cash[day] = { ...c, day, countedAt: Date.now() }; commit(); },
       async counts() { return { orders: s.orders.length, products: s.products.length }; },
-      async resetAll() { s = { products: [], orders: [], cash: {}, seq: s.seq }; commit(); }
+      async resetAll() { s = { products: [], orders: [], cash: {}, loans: {}, seq: s.seq }; commit(); },
+      watchLoans: (cb) => watch(() => Object.values(s.loans || {}), cb),
+      async saveLoan(day, l) { if (!s.loans) s.loans = {}; s.loans[day] = { ...(s.loans[day] || {}), ...l, day }; commit(); }
     };
   }
 
@@ -149,6 +151,9 @@
       // ספירת הקופה נשמרת באוסף reports, שההרשאות כבר מאפשרות
       watchCash: (day, cb) => col('reports').doc('cash_' + day).onSnapshot((d) => cb(d.exists ? { ...d.data(), countedAt: ms(d.data().countedAt) } : null), (e) => console.error(e)),
       saveCash: (day, c) => quick(col('reports').doc('cash_' + day).set({ ...c, day, kind: 'cash', countedAt: now() })),
+      // הלוואות מהקופה: מסמך לכל יום, נשאר פתוח עד שמסמנים שהוחזר
+      watchLoans: (cb) => live(col('reports').where('kind', '==', 'loan'), cb),
+      saveLoan: (day, l) => quick(col('reports').doc('loan_' + day).set({ ...l, day, kind: 'loan' }, { merge: true })),
       async counts() {
         const [o, p] = await Promise.all([col('orders').get({ source: 'server' }), col('products').get({ source: 'server' })]);
         return { orders: o.size, products: p.size };

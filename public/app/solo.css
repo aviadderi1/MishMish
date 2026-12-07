@@ -82,3 +82,8 @@
 .hcall{width:68px;height:68px}
 .hcall svg{width:28px;height:28px}
 .hcall span{font-size:12px;font-weight:600}
+
+.loanrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:8px;background:#FBE3E1;color:#A1251B}
+.loanrow label{font-size:15px;font-weight:700}
+.loanrow input{width:100px;height:44px;border:2px solid #C0392B;border-radius:8px;background:#fff;color:#A1251B;padding:0 10px;font-size:17px;font-weight:700}
+.loannote{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:#A1251B;font-weight:600}

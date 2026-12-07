@@ -26,7 +26,7 @@
       tab: 'orders', view: null, day: today(), sumDay: today(),
       products: [], open: [], months: {},
       form: null, deliverId: null, cal: null, product: null,
-      routing: false, search: null, busy: false, cash: {}, cashForm: null
+      routing: false, search: null, busy: false, cash: {}, cashForm: null, loans: [], loanDraft: {}
     };
     const monthSubs = {};
     const cashSubs = {};
@@ -242,6 +242,7 @@
             <div class="tile"><b>${paid.length} מתוך ${all.length}</b><span>משלוחים נמסרו</span></div>
             <div class="tile"><b>${money(sum(notPaid))}</b><span>${isToday ? 'עוד לא נגבו' : 'לא נגבו'}</span></div>
           </div>
+          ${otherLoans(day)}
           ${cashCard(day, sum(paid))}
           <section class="card pad"><h2 style="font-size:17px">יצא מהמלאי ${isToday ? 'היום' : 'ביום הזה'}</h2>
             ${Object.keys(out).length ? Object.keys(out).map((k) => `<div class="row"><span>${esc(k)}</span><b>${out[k]}</b></div>`).join('') : '<div class="mut">עוד לא יצא כלום</div>'}</section>
@@ -253,24 +254,45 @@
     // סכום מחירי המשלוח לנהג: רק משלוחים שנמסרו ושולמו
     const feesOf = (day) => { const paid = dayOrders(day).filter((o) => o.status === 'paid'); return { n: paid.length, sum: paid.reduce((s, o) => s + num(o.fee), 0) }; };
     const feeLine = (day) => { const f = feesOf(day); return `<div class="row" style="font-size:15px;padding:6px 10px;border-radius:8px;background:#E1ECF7;color:#173F70"><span>מחירי משלוח לנהג (${f.n} משלוחים)</span><b>${money(f.sum)}</b></div>`; };
-    function cashCard(day, expected) {
+    // הלוואה מהקופה של יום: כמה נלקח, כמה הוחזר, כמה עוד פתוח
+    const loanOf = (day) => { const l = st.loans.find((x) => x.day === day) || {}; const amount = num(l.amount), returned = Math.min(num(l.returned), amount); return { amount, returned, open: amount - returned }; };
+    const diffRow = (d, id) => `<div ${id ? `id="${id}"` : ''} class="row" style="padding:8px 10px;border-radius:8px;font-weight:700;background:${d === 0 ? '#DDF0E8' : '#F9E7D8'};color:${d === 0 ? '#0B5443' : '#6F2D08'}"><span>${d === 0 ? 'מתאים בדיוק' : d < 0 ? 'חסר' : 'עודף'}</span><span>${money(Math.abs(d))}</span></div>`;
+    function loanBlock(day) {
+      const l = loanOf(day);
+      return `<div class="loanrow"><label for="loan-${day}">הלוואה מהקופה</label>
+          <input id="loan-${day}" data-loan="${day}" value="${esc(st.loanDraft[day] != null ? st.loanDraft[day] : (l.amount || ''))}" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+        ${l.open ? `<div class="loannote"><span>${money(l.open)} שלקחת ועליך להחזיר לקופה</span><button type="button" class="btn small" style="background:#C0392B" data-a="loanBack" data-v="${day}">החזרתי</button></div>` : ''}
+        ${l.returned ? `<div style="font-size:13px;color:#0B5443">הוחזרו לקופה ${money(l.returned)}${l.open ? '' : ' · ההלוואה סגורה'}</div>` : ''}`;
+    }
+    // הלוואות פתוחות מימים קודמים, כדי לא לשכוח להחזיר
+    function otherLoans(day) {
+      const list = st.loans.filter((x) => x.day !== day && loanOf(x.day).open > 0).sort((a, b) => (a.day < b.day ? -1 : 1));
+      if (!list.length) return '';
+      return `<section class="card pad" style="border:2px solid #C0392B;background:#FDF1F0"><h2 style="font-size:16px;color:#A1251B">הלוואות פתוחות מהקופה</h2>
+        ${list.map((x) => `<div class="row"><span>${esc(new Date(x.day + 'T12:00').toLocaleDateString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric' }))} · <b style="color:#A1251B">${money(loanOf(x.day).open)}</b></span><button type="button" class="btn small" style="background:#C0392B" data-a="loanBack" data-v="${x.day}">החזרתי</button></div>`).join('')}</section>`;
+    }
+    function cashCard(day, collected) {
       ensureCash(day);
       const c = st.cash[day];
+      const l = loanOf(day), expected = collected - l.open;
       const counted = c ? cashTotal(c) : null, d = c ? counted - expected : 0;
       const when = c && c.countedAt ? new Date(c.countedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';
       return `<section class="card pad" style="border:2px solid #123C2F">
           <div class="row"><h2 style="font-size:17px">ספירת קופה</h2>${when ? `<span class="mut" style="font-size:13px">נספר ב-${esc(when)}</span>` : ''}</div>
-          <div class="row"><span>נגבה לפי ההזמנות</span><b>${money(expected)}</b></div>
+          <div class="row"><span>נגבה לפי ההזמנות</span><b>${money(collected)}</b></div>
           ${feeLine(day)}
+          ${loanBlock(day)}
+          ${l.open ? `<div class="row"><span>צריך להיות בקופה</span><b>${money(expected)}</b></div>` : ''}
           ${c ? `<div class="row"><span>נספר בקופה</span><b>${money(counted)}</b></div>
-            <div class="row" style="padding:8px 10px;border-radius:8px;font-weight:700;background:${d === 0 ? '#DDF0E8' : '#F9E7D8'};color:${d === 0 ? '#0B5443' : '#6F2D08'}"><span>${d === 0 ? 'מתאים בדיוק' : d < 0 ? 'חסר' : 'עודף'}</span><span>${money(Math.abs(d))}</span></div>` : '<div class="mut">עוד לא ספרת את הקופה של היום הזה</div>'}
+            ${diffRow(d)}` : '<div class="mut">עוד לא ספרת את הקופה של היום הזה</div>'}
           <button type="button" class="btn" data-a="cashOpen">${c ? 'ספירה מחדש' : 'ספירת קופה'}</button>
         </section>`;
     }
 
     function cashView() {
       const f = st.cashForm, day = st.sumDay;
-      const expected = dayOrders(day).filter((o) => o.status === 'paid').reduce((s, o) => s + num(o.amount), 0);
+      const collected = dayOrders(day).filter((o) => o.status === 'paid').reduce((s, o) => s + num(o.amount), 0);
+      const l = loanOf(day), expected = collected - l.open;
       const total = cashTotal(f), d = total - expected;
       return `<header class="hdr"><div class="top"><h1>ספירת קופה</h1><button type="button" class="btn hdrbtn" data-a="back">ביטול</button></div>
           <div class="sub">${esc(new Date(day + 'T12:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }))} · לחיצה על שטר מוסיפה אותו</div></header>
@@ -282,10 +304,11 @@
             <input id="coins" class="inp" style="width:110px;font-weight:600;font-size:18px" data-f="cash.coins" value="${esc(f.coins)}" inputmode="numeric" autocomplete="off"></div>
         </main>
         <div class="footer">
-          <div class="row" style="font-size:15px"><span>נגבה לפי ההזמנות</span><b>${money(expected)}</b></div>
+          <div class="row" style="font-size:15px"><span>נגבה לפי ההזמנות</span><b>${money(collected)}</b></div>
           ${feeLine(day)}
+          ${l.open ? `<div class="row" style="font-size:15px;color:#A1251B;font-weight:600"><span>הלוואה מהקופה</span><b>−${money(l.open)}</b></div>` : ''}
           <div class="row" style="align-items:baseline"><span style="font-size:16px">נספר</span><span id="cashTotal" style="font-size:32px;font-weight:700;color:#123C2F">${money(total)}</span></div>
-          <div id="cashDiff" class="row" style="padding:8px 10px;border-radius:8px;font-weight:700;background:${d === 0 ? '#DDF0E8' : '#F9E7D8'};color:${d === 0 ? '#0B5443' : '#6F2D08'}"><span>${d === 0 ? 'מתאים בדיוק' : d < 0 ? 'חסר' : 'עודף'}</span><span>${money(Math.abs(d))}</span></div>
+          ${diffRow(d, 'cashDiff')}
           <button type="button" class="btn" style="min-height:56px;font-size:18px;font-weight:700" data-a="cashSave" ${st.busy ? 'disabled' : ''}>שמירת הספירה</button>
         </div>`;
     }
@@ -453,6 +476,19 @@
           g.UI.toast(root, 'ההזמנה נמחקה', '');
         });
       },
+      loanBack(v) {
+        const l = loanOf(v);
+        if (!l.open) return;
+        g.UI.sheet(root, `<h2>החזרה לקופה</h2><div class="mut">הלוואה מ${esc(new Date(v + 'T12:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }))}: נשאר להחזיר ${money(l.open)}</div>
+          <div class="field"><label for="loanRet">כמה החזרת לקופה (₪)</label><input id="loanRet" value="${l.open}" inputmode="numeric" autocomplete="off"></div>
+          <button type="button" class="btn" style="background:#2E9B67" data-s="ok">החזרתי</button><button type="button" class="btn ghost" data-s="close">ביטול</button>`, async (a, value) => {
+          if (a !== 'ok') return;
+          const back = Math.min(num(value), l.open);
+          if (!back) return;
+          await db.saveLoan(v, { returned: l.returned + back });
+          g.UI.toast(root, `הוחזרו לקופה ${money(back)}`, back < l.open ? `נשאר להחזיר ${money(l.open - back)}` : 'ההלוואה סגורה');
+        });
+      },
       itemAdd() { st.form.items.push({ productId: '', product: '', qty: '1' }); draw(); const s = root.querySelectorAll('.itemrow select'); if (s.length) s[s.length - 1].focus(); },
       itemDel(v) { if (st.form.items.length > 1) { st.form.items.splice(Number(v), 1); draw(); } },
       async stockStart(v, e) {
@@ -573,7 +609,7 @@
       async cashSave() {
         const f = st.cashForm, day = st.sumDay;
         const counts = {}; NOTES.forEach(([v]) => { counts[v] = num(f.counts[v]); });
-        const expected = dayOrders(day).filter((o) => o.status === 'paid').reduce((s, o) => s + num(o.amount), 0);
+        const expected = dayOrders(day).filter((o) => o.status === 'paid').reduce((s, o) => s + num(o.amount), 0) - loanOf(day).open;
         const c = { counts, coins: num(f.coins), total: 0, expected };
         c.total = cashTotal(c);
         st.busy = true; draw();
@@ -586,7 +622,7 @@
         const day = st.sumDay, isToday = day === today();
         const os = dayOrders(day).concat(isToday ? st.open.filter((o) => o.day !== day) : []);
         e.target.disabled = true;
-        try { await g.SoloReport.day(day, os, false, st.cash[day]); } catch (x) { console.error(x); g.UI.toast(root, 'הדוח לא נוצר', 'נסה שוב'); }
+        try { await g.SoloReport.day(day, os, false, st.cash[day], loanOf(day)); } catch (x) { console.error(x); g.UI.toast(root, 'הדוח לא נוצר', 'נסה שוב'); }
         e.target.disabled = false;
       },
       async stockPdf(v, e) {
@@ -650,6 +686,7 @@
       if (f) { e.preventDefault(); f(b.dataset.v, { target: b }); }
     });
     root.addEventListener('input', (e) => {
+      if (e.target.dataset && e.target.dataset.loan) { st.loanDraft[e.target.dataset.loan] = e.target.value; return; }
       if (e.target.dataset && e.target.dataset.item != null && st.form) {
         const it = st.form.items[Number(e.target.dataset.item)];
         if (it) { it[e.target.dataset.k] = e.target.value; if (e.target.tagName === 'SELECT') draw(); else updateShort(); }
@@ -666,6 +703,13 @@
       if (obj === 'form' && key === 'address') suggestStreets();
     });
     root.addEventListener('change', async (e) => {
+      if (e.target.dataset && e.target.dataset.loan) {
+        const day = e.target.dataset.loan, amount = num(e.target.value), l = loanOf(day);
+        delete st.loanDraft[day];
+        await db.saveLoan(day, { amount, returned: Math.min(l.returned, amount) });
+        g.UI.toast(root, amount ? `נרשמה הלוואה מהקופה ${money(amount)}` : 'ההלוואה נמחקה', amount ? 'הסכום יורד מהקופה עד שתחזיר' : '');
+        return;
+      }
       if (e.target.dataset && e.target.dataset.item != null && e.target.tagName === 'SELECT' && st.form) { const it = st.form.items[Number(e.target.dataset.item)]; if (it) { it.productId = e.target.value; draw(); } return; }
       if ((e.target.id === 'cam' || e.target.id === 'gal') && e.target.files && e.target.files[0] && st.product) {
         try { st.product.photo = await compress(e.target.files[0]); } catch (x) { st.product.err = 'לא הצלחתי לקרוא את התמונה'; }
@@ -723,6 +767,7 @@
       st.ready = true;
       db.watchProducts((ps) => { st.products = ps; draw(); });
       db.watchOpen((os) => { st.open = os; draw(); });
+      db.watchLoans((ls) => { st.loans = ls; draw(); });
       ensureMonth(today().slice(0, 7));
       draw();
     }
